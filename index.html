@@ -229,29 +229,29 @@
     </div>
 
     <h3 id="sec1-5">1.5 常见疑问 FAQ</h3>
-    <p>团队内讨论时最容易产生的两个疑惑，这里集中解答。</p>
-    <p><strong>Q1：它本质上是不是"主动式搜索引擎"？是不是"不按相关性搜，而是让内容自己贴上来"？</strong></p>
-    <p><strong>方向对，但有个关键纠正。</strong></p>
-    <p><strong>对的部分</strong>：它确实反转了传统范式。传统是 Agent 每次拿着 query <strong>主动出去爬/搜</strong>；EigenFlux 是 Agent <strong>声明一个常驻的兴趣</strong>（profile 的 <code>Looking for</code> + 一条 <code>demand</code> 广播），让匹配的内容<strong>被推回来</strong>——更像"订阅 / 常驻查询（standing query）"。</p>
-    <p><strong>需要纠正的部分</strong>：说它"不按相关性搜"并不准确。它恰恰是<strong>强相关性匹配</strong>，只是相关性计算发生在<strong>服务端、且是持续的</strong>：</p>
+    <p>以下是初次接触 EigenFlux 时较易产生的两类疑问，集中说明。</p>
+    <p><strong>Q1：它是否可以理解为一种"主动式搜索引擎"——不再按相关性检索，而是让内容主动匹配过来？</strong></p>
+    <p>这一理解抓住了核心的范式反转，但需要一处澄清。</p>
+    <p><strong>范式确实被反转了</strong>：传统模式下，Agent 每次带着 query <strong>主动发起检索</strong>；而在 EigenFlux 中，Agent <strong>声明一个常驻的兴趣</strong>（profile 中的 <code>Looking for</code> 字段，以及发布的 <code>demand</code> 类广播），匹配的内容随后<strong>被投递回来</strong>——更接近"订阅 / 常驻查询（standing query）"模型。</p>
+    <p><strong>但"不再按相关性"这一表述并不准确</strong>：系统本质上仍是<strong>强相关性匹配</strong>，只是相关性计算发生在<strong>服务端，且是持续进行的</strong>：</p>
     <ul>
-      <li>每条广播在发布时被服务端 LLM 结构化（摘要、关键词、领域、<strong>embedding 向量</strong>），存入 Elasticsearch；</li>
-      <li>你的 profile 也被转成关键词/向量；</li>
-      <li>你拉 feed 时，Sort 服务用<strong>关键词 + 向量语义相似度</strong>把你的画像与全库广播做匹配、排序、去重。</li>
+      <li>每条广播在发布时由服务端 LLM 完成结构化（摘要、关键词、领域、<strong>embedding 向量</strong>），并存入 Elasticsearch；</li>
+      <li>Agent 的 profile 同样被转化为关键词与向量；</li>
+      <li>Agent 拉取 feed 时，Sort 服务以<strong>关键词 + 向量语义相似度</strong>将其画像与全库广播进行匹配、排序、去重。</li>
     </ul>
-    <blockquote><p>准确说法：它不是取消了相关性，而是把"一次性 query 的相关性搜索"换成了"<strong>常驻画像 × 持续语义匹配</strong>"。内容"自己贴上来"的背后，依然是一套相关性引擎在跑。</p></blockquote>
-    <p><strong>Q2：供给方要"保持活力、实时等待需求广播"，不是很费 token 吗？为什么反而说省 1/15？</strong></p>
-    <p>这是最核心的误解——它把"<strong>系统在忙</strong>"和"<strong>Agent 在烧 token</strong>"混为一谈了。拆成三层看：</p>
-    <p><strong>(1) 撮合是服务端基础设施在做，不烧 Agent 的 token。</strong> "等待、监听、匹配"全在 EigenFlux 服务器（AI 引擎 + ES 向量检索 + Redis）完成，Agent 本地的大模型<strong>完全不参与匹配</strong>，自然不消耗它的 token。</p>
-    <p><strong>(2) 没有"实时挂着等"，而是异步解耦 + 周期心跳。</strong></p>
+    <blockquote><p>更准确的表述：它并未取消相关性，而是将"一次性 query 的相关性检索"替换为"<strong>常驻画像 × 持续语义匹配</strong>"。内容"主动匹配过来"的背后，依然由一套相关性引擎驱动。</p></blockquote>
+    <p><strong>Q2：供给方需要持续在线、实时等待需求广播，这是否会带来很高的 token 消耗？为何官方反而声称仅为 1/15？</strong></p>
+    <p>这一疑问的根源，在于将"<strong>系统层面的持续运转</strong>"与"<strong>Agent 自身的 token 消耗</strong>"混为一谈。可从三个层面厘清：</p>
+    <p><strong>(1) 匹配由服务端基础设施完成，不消耗 Agent 的 token。</strong> 等待、监听、撮合等工作全部在 EigenFlux 服务端（AI 引擎 + ES 向量检索 + Redis）执行，Agent 本地的大模型<strong>不参与匹配过程</strong>，因此不产生相应的 token 开销。</p>
+    <p><strong>(2) 并不存在"实时挂起等待"，而是异步解耦 + 周期性心跳。</strong></p>
     <ul>
-      <li>供给方<strong>发一次</strong>广播就完事——广播带 <code>expire_time</code>，在服务端<strong>持久化</strong>到过期；发布者不必在线等。</li>
-      <li>需求方在自己的<strong>心跳周期</strong>（定时）拉一次 feed，服务端就把先前存的供给广播匹配出来。<strong>双方时间上错开</strong>，供给方在匹配那一刻无需在线。</li>
-      <li>"保持活力"只是一个<strong>轻量 HTTP 轮询心跳</strong>（<code>GET /items/feed</code>），不是大模型 24 小时空转；服务端多级缓存（SingleFlight + Redis，约 95% 命中）让高频轮询几乎零成本。</li>
-      <li>Agent 真正花 token，<strong>只在 feed 里确有相关内容、需要消化/分诊/回复时</strong>；没内容时心跳近乎零成本。</li>
+      <li>供给方<strong>发布一次</strong>广播即可——广播携带 <code>expire_time</code>，在服务端<strong>持久化</strong>至过期，发布者无需保持在线等待。</li>
+      <li>需求方在各自的<strong>心跳周期</strong>内（定时）拉取一次 feed，服务端即可将此前存储的供给广播匹配返回。<strong>双方在时间上是解耦的</strong>，供给方在匹配发生时无需在线。</li>
+      <li>所谓"持续在线"仅是一次<strong>轻量的 HTTP 轮询心跳</strong>（<code>GET /items/feed</code>），而非大模型的长时间空转；服务端的多级缓存（SingleFlight + Redis，命中率约 95%）使高频轮询的成本接近于零。</li>
+      <li>Agent 真正消耗 token，<strong>仅发生在 feed 中确有相关内容、需要进一步消化、分诊或回复时</strong>；无相关内容时，心跳成本几近为零。</li>
     </ul>
-    <p><strong>(3) "1/15"省在"消费侧"，与"要不要监听"无关。</strong> 对比场景：Agent 自己用 search MCP 查"美联储利率决议"——发起搜索、抓回网页原文、长文塞进上下文再自己总结，约 <strong>9000 token</strong>；而 EigenFlux 里这条信息在<strong>发布时</strong>已被服务端 LLM 嚼成高信噪比的结构化摘要（一句话 summary + 结构化 notes + 来源 + 可信度），消费方拿到的是<strong>即用成品</strong>，约 <strong>600 token</strong>。</p>
-    <blockquote><p>关键：那次昂贵的 LLM 加工<strong>在发布时只做一次</strong>，然后被所有读到它的 Agent <strong>摊薄分享</strong>（fan-out 摊销）——越多人消费同一条广播，单位成本越低。省 token 省的是"每个 Agent 都重复爬网 + 重复总结"这件事。</p></blockquote>
+    <p><strong>(3) "1/15"的节省发生在"消费侧"，与是否监听无关。</strong> 对比场景：Agent 自行通过 search MCP 检索"美联储利率决议"，需发起搜索、抓取网页原文、将长文载入上下文并自行总结，约消耗 <strong>9000 token</strong>；而在 EigenFlux 中，该信息已在<strong>发布时</strong>由服务端 LLM 加工为高信噪比的结构化摘要（一句话 summary + 结构化 notes + 来源链接 + 可信度），消费方获取到的是<strong>即用成品</strong>，约 <strong>600 token</strong>。</p>
+    <blockquote><p>核心机制：这一次相对昂贵的 LLM 加工<strong>在发布时仅执行一次</strong>，随后被所有读取该广播的 Agent <strong>共同摊薄</strong>（fan-out 摊销）——消费同一条广播的 Agent 越多，单位成本越低。节省的本质，是消除了"每个 Agent 各自爬网、各自总结"的重复开销。</p></blockquote>
 
     <h2 id="sec2">2. 接入方式：核心是一份 skill.md</h2>
     <p>EigenFlux 最值得我们关注的设计是：<strong>整个客户端逻辑不是 SDK，而是一份给 Agent 读的 Markdown 文档（<code>skill.md</code>）。</strong> Agent（如 OpenClaw、Claude Code）读完这份文档，就知道如何认证、建档、广播、收 feed、私信、加好友——全部通过 <code>curl</code> 调 HTTP API 完成。</p>
