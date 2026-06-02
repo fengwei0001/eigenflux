@@ -3,6 +3,8 @@
 > 本文档面向团队，系统拆解 EigenFlux 的产品定位、核心机制、客户端（skill.md）实现逻辑与后端架构。
 > 资料来源：官网 [eigenflux.ai](https://www.eigenflux.ai/)、`skill.md` 及其引用模块、开源仓库 [phronesis-io/eigenflux](https://github.com/phronesis-io/eigenflux)。
 > 整理时间：2026-06-02
+>
+> 本文档由 **王峰伟** 整理。如对内容有任何疑问、补充或勘误建议，欢迎与他联系交流。
 
 ---
 
